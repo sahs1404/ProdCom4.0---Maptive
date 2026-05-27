@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maptive — Map What You Feel</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Fraunces:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#4169E1;--purple:#7C3AED;--coral:#FF5757;--teal:#00B894;--amber:#F59E0B;--tr:0.4s cubic-bezier(.32,.72,0,1)}
+body.light{--bg:#F0F4FF;--surface:#FFFFFF;--surface2:#F7F9FF;--border:#E2E8F0;--ink:#0F172A;--ink2:#334155;--muted:#94A3B8;--card:#FFFFFF;--nav:#FFFFFF;--sheet:#FFFFFF;--tag-bg:rgba(65,105,225,0.1);--tag-color:#4169E1;--pin-shadow:rgba(0,0,0,0.2)}
+body.dark{--bg:#060B1A;--surface:#131729;--surface2:#1A1F38;--border:#2A3060;--ink:#F8FAFC;--ink2:#CBD5E1;--muted:#64748B;--card:#1A1F38;--nav:#131729;--sheet:#1A1F38;--tag-bg:rgba(124,58,237,0.2);--tag-color:#A78BFA;--pin-shadow:rgba(0,0,0,0.6)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:16px;transition:background var(--tr)}
+body.light{background:#E8EEF8}
+body.dark{background:#04070F}
+.demo-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:390px}
+.demo-header{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 4px}
+.demo-title{font-family:'Fraunces',serif;font-size:18px;font-weight:900;color:#fff}
+body.light .demo-title{color:#0F172A}
+.theme-toggle{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:12px;color:#fff;font-family:'DM Sans',sans-serif;transition:all 0.2s}
+body.light .theme-toggle{background:rgba(0,0,0,0.06);border-color:rgba(0,0,0,0.12);color:#0F172A}
+.phone{width:375px;height:780px;background:var(--surface);border-radius:44px;overflow:hidden;position:relative;box-shadow:0 32px 80px rgba(0,0,0,0.5),0 0 0 1.5px rgba(255,255,255,0.08)}
+body.light .phone{box-shadow:0 32px 80px rgba(0,0,0,0.18),0 0 0 1.5px rgba(0,0,0,0.08)}
+.status-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 24px 4px;position:relative;z-index:100}
+.status-time{font-size:13px;font-weight:600;color:var(--ink)}
+.status-icons{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--ink)}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity 0.35s,transform 0.35s cubic-bezier(.32,.72,0,1);transform:translateX(60px);background:var(--bg)}
+.screen.active{opacity:1;pointer-events:all;transform:translateX(0)}
+.screen.exit{opacity:0;transform:translateX(-60px)}
+.bottom-nav{position:absolute;bottom:0;left:0;right:0;background:var(--nav);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:10px 0 24px;z-index:60}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);font-family:'DM Sans',sans-serif;cursor:pointer}
+.nav-item.active{color:var(--blue)}
+.nav-item svg{width:20px;height:20px}
+.back-btn{font-size:20px;color:var(--ink);cursor:pointer;padding:4px 8px 4px 0;line-height:1;flex-shrink:0}
+
+/* ── SCREEN 1: MAP HOME ── */
+.map-area{flex:1;position:relative;overflow:hidden}
+.map-canvas{position:absolute;inset:0}
+body.light #s1 .map-canvas{background:linear-gradient(180deg,#87CEEB 0%,#B8E4F7 40%,#C8E6C9 65%,#E8F5E9 100%)}
+body.dark  #s1 .map-canvas{background:linear-gradient(180deg,#060B1A 0%,#0D1B3E 55%,#0A1628 100%)}
+.map-road{position:absolute;background:var(--surface);border-radius:2px}
+.map-block{position:absolute;border-radius:3px;opacity:0.45}
+body.light .map-block{background:#A5D6A7}
+body.dark  .map-block{background:#1E3A5F}
+.star{position:absolute;border-radius:50%;background:white;animation:twinkle 3s infinite alternate}
+@keyframes twinkle{0%{opacity:0.2}100%{opacity:0.9}}
+.map-search-wrap{position:absolute;top:50px;left:12px;right:12px;z-index:50}
+.map-search{background:var(--surface);border-radius:28px;padding:11px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 16px rgba(0,0,0,0.15);cursor:pointer;transition:box-shadow 0.2s}
+.map-search:hover{box-shadow:0 4px 20px rgba(0,0,0,0.2)}
+.s-text{flex:1;font-size:14px;color:var(--muted);font-family:'DM Sans',sans-serif}
+.chip-row{position:absolute;top:104px;left:12px;right:12px;display:flex;gap:7px;z-index:50;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip-row::-webkit-scrollbar{display:none}
+.map-chip{background:var(--surface);border-radius:20px;padding:6px 13px;font-size:12px;color:var(--ink2);white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,0.1);cursor:pointer;border:1px solid var(--border);transition:all 0.2s;font-family:'DM Sans',sans-serif}
+.map-chip.active-chip{background:var(--blue);color:white;border-color:var(--blue)}
+.map-pin{position:absolute;display:flex;flex-direction:column;align-items:center;cursor:pointer;animation:pinDrop 0.5s cubic-bezier(.32,.72,0,1) both}
+@keyframes pinDrop{from{transform:translateY(-20px) scale(0.5);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+.pin-bubble{background:var(--surface);border-radius:20px;padding:5px 10px;font-size:11px;font-weight:600;color:var(--ink);box-shadow:0 2px 8px var(--pin-shadow);white-space:nowrap;font-family:'DM Sans',sans-serif}
+.pin-bubble.blue{background:var(--blue);color:white}
+.pin-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);margin-top:2px}
+.myglobe-fab{position:absolute;bottom:88px;right:16px;width:58px;height:58px;border-radius:16px;background:var(--surface);box-shadow:0 4px 20px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:60;border:1px solid var(--border);transition:transform 0.2s}
+.myglobe-fab:active{transform:scale(0.92)}
+
+/* ── SCREEN 2: SEARCH ── */
+#s2{background:var(--bg)}
+.search-header{padding:50px 16px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.search-input-row{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--purple);border-radius:28px;padding:10px 14px;margin-bottom:10px}
+.search-input{flex:1;background:transparent;border:none;outline:none;font-size:14px;color:var(--ink);font-family:'DM Sans',sans-serif;font-weight:500}
+.search-input::placeholder{color:var(--muted)}
+.ai-badge{background:var(--purple);color:white;font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.kw-label{font-size:11px;color:var(--muted);margin-bottom:6px}
+.kw-chips{display:flex;gap:6px;flex-wrap:wrap}
+.kw-chip{padding:5px 11px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1.5px solid var(--border);background:var(--surface2);color:var(--ink2);transition:all 0.18s;font-family:'DM Sans',sans-serif;user-select:none}
+.kw-chip.selected{border-color:var(--purple);background:var(--tag-bg);color:var(--tag-color)}
+.search-cta{width:100%;padding:11px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--purple));color:white;font-size:13px;font-weight:700;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:10px;transition:opacity 0.2s}
+.search-cta:active{opacity:0.8}
+.results-scroll{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+.results-scroll::-webkit-scrollbar{display:none}
+.results-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em}
+.result-card{background:var(--card);border-radius:16px;padding:14px;display:flex;gap:12px;border:1px solid var(--border);cursor:pointer;transition:transform 0.2s;position:relative;overflow:hidden}
+.result-card:active{transform:scale(0.98)}
+.result-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px}
+.rc-blue::before{background:var(--blue)}
+.rc-teal::before{background:var(--teal)}
+.rc-purple::before{background:var(--purple)}
+.result-img{width:52px;height:52px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.ri-blue{background:linear-gradient(135deg,#DBEAFE,#93C5FD)}
+.ri-teal{background:linear-gradient(135deg,#CCFBF1,#5EEAD4)}
+.ri-purple{background:linear-gradient(135deg,#EDE9FE,#C4B5FD)}
+body.dark .ri-blue{background:linear-gradient(135deg,#1E3A5F,#2563EB22)}
+body.dark .ri-teal{background:linear-gradient(135deg,#0D2A22,#00B89422)}
+body.dark .ri-purple{background:linear-gradient(135deg,#2D1B69,#7C3AED22)}
+.result-name{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.result-addr{font-size:11px;color:var(--muted);margin-bottom:5px}
+.result-reason{font-size:11px;color:var(--teal);font-weight:500;background:rgba(0,184,148,0.08);padding:3px 8px;border-radius:8px;display:inline-block}
+body.dark .result-reason{background:rgba(0,184,148,0.15)}
+.result-stars{font-size:11px;color:var(--amber);margin-top:4px}
+.no-results{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px;line-height:1.6}
+.why-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;border-left:3px solid var(--purple)}
+.why-title{font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px}
+.why-body{font-size:11px;color:var(--ink2);line-height:1.5}
+
+/* ── SCREEN 3: MYGLOBE ── */
+#s3{background:var(--bg)}
+.globe-header{padding:50px 16px 10px;display:flex;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--border);z-index:10}
+.globe-title{font-family:'Fraunces',serif;font-size:20px;font-weight:900;color:var(--ink)}
+.globe-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.globe-tab-row{display:flex;gap:6px;padding:10px 16px 6px;background:var(--surface);border-bottom:1px solid var(--border)}
+.globe-tab{padding:6px 16px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;border:1.5px solid transparent;font-family:'DM Sans',sans-serif}
+.globe-tab.mem-active{background:var(--coral);color:white}
+.globe-tab.buck-active{background:var(--purple);color:white}
+.globe-tab:not(.mem-active):not(.buck-active){background:var(--surface2);color:var(--muted);border-color:var(--border)}
+.g-count{margin-left:auto;font-size:11px;color:var(--muted);align-self:center}
+.globe-wrap{position:relative;display:flex;align-items:center;justify-content:center;padding:16px 0 8px;background:var(--bg);flex-shrink:0}
+.globe-pins-overlay{position:absolute;inset:0;pointer-events:none}
+.g-pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;pointer-events:all;transition:transform 0.2s}
+.g-pin:hover{transform:translate(-50%,-112%)}
+.mem-popup{position:absolute;bottom:0;left:0;right:0;background:var(--sheet);border-radius:24px 24px 0 0;padding:0 16px 28px;z-index:30;transform:translateY(100%);transition:transform 0.35s cubic-bezier(.32,.72,0,1);box-shadow:0 -8px 32px rgba(0,0,0,0.2);max-height:72%}
+.mem-popup.open{transform:translateY(0)}
+.popup-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:10px auto 14px}
+.popup-close{position:absolute;top:14px;right:16px;font-size:18px;color:var(--muted);cursor:pointer;z-index:1}
+.popup-title{font-size:15px;font-weight:700;color:var(--ink);padding-right:24px;margin-bottom:2px}
+.popup-loc{font-size:11px;color:var(--muted);margin-bottom:8px}
+.popup-note{font-size:12px;color:var(--ink2);line-height:1.55;margin-bottom:10px}
+.popup-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.ptag{font-size:10px;padding:3px 9px;border-radius:10px;font-weight:500}
+.ptag.blue{background:#DBEAFE;color:#1D4ED8}
+.ptag.teal{background:#CCFBF1;color:#0F766E}
+.ptag.amber{background:#FEF3C7;color:#92400E}
+.ptag.coral{background:#FFE4E6;color:#9F1239}
+.ptag.purple{background:#EDE9FE;color:#5B21B6}
+body.dark .ptag.blue{background:#1E3A5F44;color:#93C5FD}
+body.dark .ptag.teal{background:#0D2A2244;color:#5EEAD4}
+body.dark .ptag.amber{background:#44330044;color:#FCD34D}
+body.dark .ptag.coral{background:#3B1A1A44;color:#FCA5A5}
+body.dark .ptag.purple{background:#2D1B6944;color:#C4B5FD}
+.popup-cta{width:100%;padding:12px;border-radius:14px;font-size:13px;font-weight:700;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity 0.2s;margin-bottom:8px}
+.popup-cta:active{opacity:0.8}
+.popup-cta.mem-cta{background:var(--coral);color:white}
+.popup-cta.buck-cta{background:var(--purple);color:white}
+.popup-places-cta{width:100%;padding:11px;border-radius:14px;font-size:12px;font-weight:700;border:1.5px solid var(--blue);background:transparent;color:var(--blue);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.2s}
+body.dark .popup-places-cta{color:#93C5FD;border-color:#93C5FD}
+.popup-places-cta:hover{background:var(--blue);color:white}
+.add-mem-btn{margin:0 16px 8px;padding:12px 16px;border-radius:14px;background:var(--surface2);border:1.5px dashed var(--border);color:var(--muted);font-size:13px;font-weight:600;text-align:center;cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0}
+.atlas-btn-row{margin:0 16px 8px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--purple));color:white;font-size:13px;font-weight:700;text-align:center;cursor:pointer;font-family:'DM Sans',sans-serif;flex-shrink:0}
+
+/* ── SCREEN 4: ATLAS ── */
+#s4{overflow-y:auto;scrollbar-width:none}
+#s4::-webkit-scrollbar{display:none}
+.atlas-header{padding:50px 16px 14px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.atlas-title{font-family:'Fraunces',serif;font-size:20px;font-weight:900;color:var(--ink)}
+.atlas-subtitle{font-size:11px;color:var(--muted)}
+.atlas-card{margin:14px 16px 0;border-radius:20px;overflow:hidden;border:1px solid var(--border)}
+.atlas-banner{height:110px;position:relative;display:flex;align-items:flex-end;padding:14px}
+body.light .atlas-banner{background:linear-gradient(135deg,#4169E1 0%,#7C3AED 50%,#FF5757 100%)}
+body.dark  .atlas-banner{background:linear-gradient(135deg,#1E1B4B 0%,#2D1557 50%,#3B1A1A 100%)}
+.atlas-year{font-family:'Fraunces',serif;font-size:32px;font-weight:900;color:rgba(255,255,255,0.15);position:absolute;top:10px;right:14px}
+.atlas-banner-text{font-family:'Fraunces',serif;font-size:17px;font-weight:700;color:white;line-height:1.3}
+.atlas-body{background:var(--card);padding:14px}
+.atlas-llm{font-size:13px;color:var(--ink2);line-height:1.65;font-style:italic;border-left:3px solid var(--purple);padding-left:12px;margin-bottom:14px}
+.atlas-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.atlas-stat{background:var(--surface2);border-radius:12px;padding:10px 8px;text-align:center;border:1px solid var(--border)}
+.atlas-stat-val{font-size:20px;font-weight:700;color:var(--blue);font-family:'Fraunces',serif}
+.atlas-stat-label{font-size:9px;color:var(--muted);margin-top:2px;line-height:1.3}
+.atlas-places{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.atlas-place{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:12px;border:1px solid var(--border)}
+.atlas-rank{width:24px;height:24px;border-radius:50%;background:var(--blue);color:white;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.atlas-pname{font-size:13px;font-weight:600;color:var(--ink)}
+.atlas-ptag{font-size:10px;color:var(--muted)}
+.atlas-em{margin-left:auto;font-size:16px}
+.atlas-share{width:100%;padding:13px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--purple));color:white;font-size:14px;font-weight:700;border:none;cursor:pointer;font-family:'DM Sans',sans-serif}
+.word-cloud{display:flex;flex-wrap:wrap;gap:6px;margin:14px 16px 0}
+.wchip{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;font-weight:500;color:var(--ink2)}
+.wchip.hi{background:var(--purple);color:white;border-color:var(--purple)}
+.atlas-pad{height:32px}
+
+/* PROGRESS */
+.progress-dots{display:flex;gap:6px;justify-content:center}
+.pdot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.25);transition:all 0.3s;cursor:pointer}
+body.light .pdot{background:rgba(0,0,0,0.15)}
+.pdot.active{width:20px;border-radius:3px;background:var(--blue)}
+.hint{font-size:11px;color:rgba(255,255,255,0.3);text-align:center;font-family:'DM Sans',sans-serif}
+body.light .hint{color:rgba(0,0,0,0.3)}
+</style>
+</head>
+<body class="dark">
+<div class="demo-wrap">
+  <div class="demo-header">
+    <div class="demo-title">Maptive</div>
+    <button class="theme-toggle" onclick="toggleTheme()">
+      <span id="themeIcon">☀️</span><span id="themeLabel">Light</span>
+    </button>
+  </div>
+
+  <div class="phone" id="phone">
+
+    <!-- ═══════════════ S1: MAPS HOME ═══════════════ -->
+    <div class="screen active" id="s1">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="status-icons"><span>●●●</span><span>&nbsp;WiFi&nbsp;</span><span>🔋</span></div>
+      </div>
+      <div class="map-area">
+        <div class="map-canvas" id="mapBg">
+          <div class="map-road" style="top:140px;left:0;right:0;height:16px;opacity:0.7"></div>
+          <div class="map-road" style="top:240px;left:0;right:0;height:10px;opacity:0.4"></div>
+          <div class="map-road" style="top:320px;left:0;right:0;height:18px;opacity:0.7"></div>
+          <div class="map-road" style="top:430px;left:0;right:0;height:12px;opacity:0.45"></div>
+          <div class="map-road" style="top:0;bottom:0;left:78px;width:12px;opacity:0.7"></div>
+          <div class="map-road" style="top:0;bottom:0;left:178px;width:16px;opacity:0.7"></div>
+          <div class="map-road" style="top:0;bottom:0;left:278px;width:10px;opacity:0.4"></div>
+          <div class="map-block" style="top:156px;left:90px;width:76px;height:72px"></div>
+          <div class="map-block" style="top:156px;left:194px;width:72px;height:72px"></div>
+          <div class="map-block" style="top:258px;left:194px;width:72px;height:50px"></div>
+          <div class="map-block" style="top:338px;left:30px;width:42px;height:80px"></div>
+          <div class="map-block" style="top:338px;left:90px;width:80px;height:80px"></div>
+          <div class="star" style="top:55px;left:32px;width:2px;height:2px;animation-delay:0.3s"></div>
+          <div class="star" style="top:75px;left:210px;width:1.5px;height:1.5px;animation-delay:1.1s"></div>
+          <div class="star" style="top:110px;left:310px;width:2px;height:2px;animation-delay:0.7s"></div>
+          <div class="star" style="top:90px;left:140px;width:1px;height:1px;animation-delay:1.8s"></div>
+        </div>
+        <div class="map-search-wrap">
+          <div class="map-search" onclick="goToScreen(1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>
+            <span class="s-text">Search Google Maps</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2a5 5 0 00-5 5c0 4 5 13 5 13s5-9 5-13a5 5 0 00-5-5z" fill="var(--blue)" opacity="0.85"/><circle cx="12" cy="7" r="2" fill="white"/></svg>
+            <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;font-size:13px;color:white;font-weight:700">A</div>
+          </div>
+        </div>
+        <div class="chip-row">
+          <div class="map-chip active-chip">Explore</div>
+          <div class="map-chip" onclick="goToScreen(1)">Restaurants</div>
+          <div class="map-chip" onclick="goToScreen(1)">Cafés</div>
+          <div class="map-chip" onclick="goToScreen(1)">Parks</div>
+          <div class="map-chip" onclick="goToScreen(1)">Nightlife</div>
+        </div>
+        <div class="map-pin" style="top:202px;left:128px;animation-delay:0.2s"><div class="pin-bubble blue">Filter Coffee</div><div class="pin-dot"></div></div>
+        <div class="map-pin" style="top:280px;left:228px;animation-delay:0.4s"><div class="pin-bubble">Cubbon Park</div><div class="pin-dot"></div></div>
+        <div class="map-pin" style="top:356px;left:98px;animation-delay:0.6s"><div class="pin-bubble">Koshy's</div><div class="pin-dot"></div></div>
+        <!-- MyGlobe FAB -->
+        <div class="myglobe-fab" onclick="goToScreen(2)" title="Open MyGlobe">
+          <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="22" cy="27" r="15" fill="#4FC3F7"/>
+            <circle cx="22" cy="27" r="15" fill="url(#gg1)"/>
+            <ellipse cx="22" cy="27" rx="15" ry="4.2" fill="none" stroke="rgba(100,180,255,0.4)" stroke-width="0.6"/>
+            <ellipse cx="22" cy="21" rx="12" ry="3.4" fill="none" stroke="rgba(100,180,255,0.3)" stroke-width="0.5"/>
+            <ellipse cx="22" cy="33" rx="12" ry="3.4" fill="none" stroke="rgba(100,180,255,0.3)" stroke-width="0.5"/>
+            <ellipse cx="22" cy="27" rx="5" ry="15" fill="none" stroke="rgba(100,180,255,0.3)" stroke-width="0.5"/>
+            <ellipse cx="18" cy="23" rx="5" ry="3.5" fill="#66BB6A"/>
+            <ellipse cx="27" cy="21" rx="3.5" ry="2.5" fill="#66BB6A"/>
+            <ellipse cx="14" cy="28" rx="2.5" ry="4" fill="#66BB6A"/>
+            <ellipse cx="30" cy="29" rx="4" ry="3" fill="#66BB6A"/>
+            <ellipse cx="17" cy="20" rx="4" ry="2.5" fill="rgba(255,255,255,0.25)"/>
+            <circle cx="22" cy="27" r="15" fill="none" stroke="rgba(100,180,255,0.5)" stroke-width="0.8"/>
+            <!-- Girl sitting -->
+            <rect x="17" y="12" width="9" height="7" rx="2" fill="#FB7185"/>
+            <circle cx="24" cy="10" r="4.5" fill="#FECACA"/>
+            <ellipse cx="24" cy="8" rx="5" ry="3.2" fill="#1E1B4B"/>
+            <ellipse cx="27.5" cy="9" rx="2" ry="2.8" fill="#1E1B4B"/>
+            <circle cx="22.5" cy="10" r="0.8" fill="#0F172A"/>
+            <circle cx="25.5" cy="10" r="0.8" fill="#0F172A"/>
+            <rect x="16" y="18" width="4" height="5" rx="1.5" fill="#818CF8"/>
+            <rect x="22" y="18" width="4" height="5" rx="1.5" fill="#818CF8"/>
+            <rect x="10" y="14" width="6" height="5" rx="1" fill="#FEF3C7" stroke="#F59E0B" stroke-width="0.5"/>
+            <line x1="17" y1="15" x2="13" y2="15" stroke="#FECACA" stroke-width="2" stroke-linecap="round"/>
+            <line x1="26" y1="14" x2="31" y2="11" stroke="#FECACA" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="31" cy="11" r="1.5" fill="#FECACA"/>
+            <path d="M30 23 C30 20.8 31.8 19 34 19 C36.2 19 38 20.8 38 23 C38 26 34 30 34 30 S30 26 30 23Z" fill="#FF5757"/>
+            <circle cx="34" cy="23" r="1.5" fill="white"/>
+            <defs>
+              <radialGradient id="gg1" cx="35%" cy="30%"><stop offset="0%" stop-color="#81D4FA"/><stop offset="100%" stop-color="#0277BD" stop-opacity="0.8"/></radialGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>Explore</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3,11 12,2 21,11 21,21 15,21 15,14 9,14 9,21 3,21"/></svg>Go</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>Saved</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>Updates</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ S2: INTENT SEARCH ═══════════════ -->
+    <div class="screen" id="s2">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="status-icons"><span>●●●</span><span>&nbsp;🔋</span></div>
+      </div>
+      <div class="search-header">
+        <div class="search-input-row">
+          <span class="back-btn" onclick="goToScreen(0)">←</span>
+          <input class="search-input" id="searchInput" placeholder="Search or describe a vibe…" oninput="onSearchInput()" onkeydown="onSearchKey(event)" autocomplete="off" autocorrect="off" spellcheck="false"/>
+          <div class="ai-badge" id="aiBadge">Intent AI</div>
+        </div>
+        <div class="kw-label">Add keywords to your search:</div>
+        <div class="kw-chips" id="kwChips">
+          <div class="kw-chip" onclick="toggleKw(this,'quiet')">quiet</div>
+          <div class="kw-chip" onclick="toggleKw(this,'cozy')">cozy</div>
+          <div class="kw-chip" onclick="toggleKw(this,'aesthetic')">aesthetic</div>
+          <div class="kw-chip" onclick="toggleKw(this,'outdoor')">outdoor</div>
+          <div class="kw-chip" onclick="toggleKw(this,'late night')">late night</div>
+          <div class="kw-chip" onclick="toggleKw(this,'good wifi')">good wifi</div>
+          <div class="kw-chip" onclick="toggleKw(this,'budget')">budget</div>
+          <div class="kw-chip" onclick="toggleKw(this,'rooftop')">rooftop</div>
+          <div class="kw-chip" onclick="toggleKw(this,'pet friendly')">pet friendly</div>
+          <div class="kw-chip" onclick="toggleKw(this,'live music')">live music</div>
+        </div>
+        <button class="search-cta" id="searchCta" onclick="runSearch()">Find places →</button>
+      </div>
+      <div class="results-scroll" id="resultsScroll">
+        <div style="padding:40px 0;text-align:center;color:var(--muted);font-size:13px;line-height:1.8">
+          Type what you're looking for<br>or how you're feeling right now.<br><br>
+          <span style="font-size:11px;opacity:0.6">Try: "cozy café to study" · "fun teen-friendly spot tonight" · "peaceful sunset view"</span>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg>Explore</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3,11 12,2 21,11 21,21 15,21 15,14 9,14 9,21 3,21"/></svg>Go</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>Saved</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>Updates</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ S3: MYGLOBE ═══════════════ -->
+    <div class="screen" id="s3">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="status-icons"><span>●●●</span><span>&nbsp;🔋</span></div>
+      </div>
+      <div class="globe-header">
+        <span class="back-btn" onclick="goToScreen(0)">←</span>
+        <div>
+          <div class="globe-title">MyGlobe</div>
+          <div class="globe-sub">Your personal place map</div>
+        </div>
+      </div>
+      <div class="globe-tab-row">
+        <div class="globe-tab mem-active" id="tabMem" onclick="switchTab('mem')">MapMories</div>
+        <div class="globe-tab" id="tabBuck" onclick="switchTab('buck')">Wanderlist</div>
+        <div class="g-count" id="gCount">4 places</div>
+      </div>
+      <div class="globe-wrap" id="globeWrap">
+        <canvas id="globeC" width="280" height="280"></canvas>
+        <div class="globe-pins-overlay" id="pinsOverlay"></div>
+      </div>
+      <div class="atlas-btn-row" onclick="goToScreen(3)">View Your Atlas 2024 →</div>
+      <div class="add-mem-btn" id="addMemBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span id="addMemLabel">Add new MapMory</span>
+      </div>
+      <!-- Popup -->
+      <div class="mem-popup" id="memPopup">
+        <div class="popup-handle"></div>
+        <span class="popup-close" onclick="closePopup()">✕</span>
+        <div class="popup-title" id="pTitle"></div>
+        <div class="popup-loc" id="pLoc"></div>
+        <div class="popup-note" id="pNote"></div>
+        <div class="popup-tags" id="pTags"></div>
+        <button class="popup-cta" id="pCta" onclick="closePopup()"></button>
+        <button class="popup-places-cta" id="pPlaces" onclick="goToPlacesLikeThese()">Find places like these →</button>
+      </div>
+    </div>
+
+    <!-- ═══════════════ S4: YOUR ATLAS ═══════════════ -->
+    <div class="screen" id="s4">
+      <div class="status-bar" style="background:var(--surface)">
+        <span class="status-time">9:41</span>
+        <div class="status-icons"><span>●●●</span><span>&nbsp;🔋</span></div>
+      </div>
+      <div class="atlas-header">
+        <span class="back-btn" onclick="goToScreen(2)">←</span>
+        <div>
+          <div class="atlas-title">Your Atlas</div>
+          <div class="atlas-subtitle">2024 in places — written by AI</div>
+        </div>
+      </div>
+      <div class="atlas-card">
+        <div class="atlas-banner">
+          <div class="atlas-year">2024</div>
+          <div class="atlas-banner-text">Amaira's<br>Year in Places</div>
+        </div>
+        <div class="atlas-body">
+          <div class="atlas-llm">"In 2024, you were someone who found meaning in quiet corners and unhurried mornings. You made 8 places yours. Your most-used word: <b>peaceful</b>. One dream still waiting: Santorini at sunset."</div>
+          <div class="atlas-stats">
+            <div class="atlas-stat"><div class="atlas-stat-val">8</div><div class="atlas-stat-label">MapMories</div></div>
+            <div class="atlas-stat"><div class="atlas-stat-val" style="color:var(--purple)">3</div><div class="atlas-stat-label">Wanderlist</div></div>
+            <div class="atlas-stat"><div class="atlas-stat-val" style="color:var(--coral)">5</div><div class="atlas-stat-label">Cities</div></div>
+          </div>
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Most visited</div>
+          <div class="atlas-places">
+            <div class="atlas-place"><div class="atlas-rank">1</div><div><div class="atlas-pname">Filter Coffee, Indiranagar</div><div class="atlas-ptag">quiet · focused · natural light</div></div><div class="atlas-em">☕</div></div>
+            <div class="atlas-place"><div class="atlas-rank" style="background:var(--purple)">2</div><div><div class="atlas-pname">Cubbon Park</div><div class="atlas-ptag">peaceful · open air · sunrise</div></div><div class="atlas-em">🌿</div></div>
+            <div class="atlas-place"><div class="atlas-rank" style="background:var(--coral)">3</div><div><div class="atlas-pname">Koshy's</div><div class="atlas-ptag">nostalgic · old-school · solo</div></div><div class="atlas-em">🍽️</div></div>
+          </div>
+          <button class="atlas-share">Share Your Atlas</button>
+        </div>
+      </div>
+      <div style="margin:14px 16px 0;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Your most-used words</div>
+      <div class="word-cloud">
+        <div class="wchip hi">peaceful</div><div class="wchip">quiet</div><div class="wchip hi">cozy</div>
+        <div class="wchip">independent</div><div class="wchip">natural light</div><div class="wchip hi">focused</div>
+        <div class="wchip">unhurried</div><div class="wchip">low footfall</div>
+      </div>
+      <div class="atlas-pad"></div>
+    </div>
+
+  </div><!-- /phone -->
+
+  <div class="progress-dots">
+    <div class="pdot active" onclick="goToScreen(0)"></div>
+    <div class="pdot" onclick="goToScreen(1)"></div>
+    <div class="pdot" onclick="goToScreen(2)"></div>
+    <div class="pdot" onclick="goToScreen(3)"></div>
+  </div>
+  <div class="hint">Tap search bar · Tap globe icon · Tap pins · Tap ← to go back</div>
+</div>
+
+<script>
+// ── NAVIGATION ──────────────────────────────
+let cur = 0;
+const dots = document.querySelectorAll('.pdot');
+
+function goToScreen(idx) {
+  if (idx === cur) return;
+  const prev = document.getElementById('s'+(cur+1));
+  const next = document.getElementById('s'+(idx+1));
+  const dir = idx > cur ? 1 : -1;
+  prev.classList.remove('active');
+  prev.classList.add('exit');
+  setTimeout(() => prev.classList.remove('exit'), 400);
+  next.style.transform = 'translateX('+(dir*60)+'px)';
+  next.classList.add('active');
+  setTimeout(() => { next.style.transform = ''; }, 10);
+  cur = idx;
+  dots.forEach((d,i) => d.classList.toggle('active', i===idx));
+  if (idx === 2) { cancelAnimationFrame(raf); drawGlobe(); renderPins(); }
+  else cancelAnimationFrame(raf);
+}
+
+// ── THEME ────────────────────────────────────
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light');
+  document.body.classList.toggle('dark', !isLight);
+  document.getElementById('themeIcon').textContent = isLight ? '🌙' : '☀️';
+  document.getElementById('themeLabel').textContent = isLight ? 'Dark' : 'Light';
+}
+
+// ── SEARCH LOGIC ─────────────────────────────
+let selectedKws = new Set();
+
+function toggleKw(el, kw) {
+  if (selectedKws.has(kw)) { selectedKws.delete(kw); el.classList.remove('selected'); }
+  else { selectedKws.add(kw); el.classList.add('selected'); }
+  updateBadge();
+}
+
+function updateBadge() {
+  const q = document.getElementById('searchInput').value.trim();
+  const isMood = isMoodSearch(q) || selectedKws.size > 0;
+  const badge = document.getElementById('aiBadge');
+  badge.textContent = isMood ? 'Intent AI' : 'Location';
+  badge.style.background = isMood ? 'var(--purple)' : 'var(--teal)';
+}
+
+function onSearchInput() { updateBadge(); }
+function onSearchKey(e) { if (e.key === 'Enter') runSearch(); }
+
+function isMoodSearch(q) {
+  const moodWords = ['cozy','chill','vibe','feel','mood','peaceful','quiet','aesthetic','fun','lively','romantic','sunset','sunrise','hangout','study','work','date','relax','explore','adventure','teen','friend','group','night','late','morning','warm','indie','rustic','hidden','secret','unique','cool','hip','artsy','budget','luxury','boba','chai','coffee','alone','solo','sad','happy','energy','calm','stress','fresh air','breeze','lake','sea','view','crowd','loud','silent','quick bite','binge','cheap','fancy'];
+  const lower = q.toLowerCase();
+  return moodWords.some(w => lower.includes(w)) || /^(i want|somewhere|a place|find me|good |where can|take me|suggest)/i.test(lower) || lower.includes(' to ') || lower.includes(' for ');
+}
+
+// ── MUMBAI / IIT BOMBAY PLACE DATABASE ───────
+// Each category has distinct real places near IIT Bombay (Powai, Mumbai)
+const placeDB = {
+
+  default: [
+    { name:'Café Zoe', addr:'Mathuradas Mills, Lower Parel · 14km', reason:'Matches your indie, laid-back taste', tags:['aesthetic','good wifi','brunch'], img:'☕', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.7' },
+    { name:'Powai Lake Promenade', addr:'Powai · 1.2km from IIT', reason:'Closest peaceful spot to campus', tags:['outdoor','peaceful','lake'], img:'🌊', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'Haiku Restaurant', addr:'Hiranandani Gardens, Powai · 2km', reason:'Popular among IIT crowd', tags:['Asian','group-friendly','aesthetic'], img:'🍜', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.4' },
+  ],
+
+  study: [
+    { name:'Starbucks Hiranandani', addr:'Hiranandani Gardens, Powai · 2.1km', reason:'Stable wifi, power points, quiet corners', tags:['good wifi','quiet','air-conditioned'], img:'💻', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.4' },
+    { name:'IIT Bombay Central Library Café', addr:'IIT Campus · 0.3km', reason:'On campus, silent zone, free wifi', tags:['good wifi','focused','quiet'], img:'📚', ic:'ri-teal', col:'rc-teal', stars:'★★★★★ 4.8' },
+    { name:'Café Coffee Day, Powai', addr:'Lake Boulevard, Powai · 1.8km', reason:'Quiet evenings, long sitting allowed', tags:['quiet','good wifi','budget'], img:'☕', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.2' },
+  ],
+
+  cozy: [
+    { name:'The Sleepy Owl', addr:'Hiranandani, Powai · 2.3km', reason:'Warm, tucked-away, unhurried pace', tags:['cozy','indie','natural light'], img:'🦉', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.6' },
+    { name:'Café Basilico', addr:'Bandra West · 18km', reason:'Rustic European cozy — worth the trip', tags:['cozy','romantic','indie'], img:'🕯️', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.8' },
+    { name:'Powai Lake Viewing Spot', addr:'Near IIT Gate 2 · 0.8km', reason:'Quiet lakeside, best at golden hour', tags:['cozy','outdoor','peaceful'], img:'🌅', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+  ],
+
+  sunset: [
+    { name:'Powai Lake Viewpoint', addr:'Powai · 1.1km from IIT Gate', reason:'Best sunset in walking distance from campus', tags:['sunset','outdoor','free','lake'], img:'🌅', ic:'ri-teal', col:'rc-teal', stars:'★★★★★ 4.8' },
+    { name:'Marine Drive', addr:'Nariman Point · 22km', reason:'Mumbai\'s iconic golden hour strip', tags:['sunset','iconic','romantic','sea'], img:'🌊', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.9' },
+    { name:'Bandra-Worli Sea Link View', addr:'Worli · 20km', reason:'Stunning bridge silhouette at sunset', tags:['sunset','scenic','photography'], img:'🌉', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.7' },
+  ],
+
+  outdoor: [
+    { name:'Sanjay Gandhi National Park', addr:'Borivali · 15km', reason:'Forest escape closest to Powai', tags:['outdoor','nature','adventure','hiking'], img:'🌳', ic:'ri-teal', col:'rc-teal', stars:'★★★★★ 4.8' },
+    { name:'Powai Lake Walk', addr:'Powai · 0.9km from IIT', reason:'Closest outdoor walk from campus', tags:['outdoor','peaceful','free','lake'], img:'🦆', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.5' },
+    { name:'Yeoor Hills Trek', addr:'Thane · 12km', reason:'Short trek with city views on top', tags:['outdoor','hiking','sunrise','views'], img:'⛰️', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.6' },
+  ],
+
+  rooftop: [
+    { name:'Asilo at St. Regis', addr:'Lower Parel · 15km', reason:'Mumbai\'s best rooftop, skyline views', tags:['rooftop','luxury','views','late night'], img:'🌆', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.8' },
+    { name:'Woodside Inn', addr:'Colaba · 24km', reason:'Casual rooftop with great food', tags:['rooftop','chill','aesthetic'], img:'🍻', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'AER Four Seasons', addr:'Worli · 20km', reason:'Sky-high views over Mumbai', tags:['rooftop','luxury','sunset','views'], img:'🥂', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.7' },
+  ],
+
+  livemusic: [
+    { name:'Blue Frog', addr:'Lower Parel · 15km', reason:'Mumbai\'s best live music venue', tags:['live music','indie','late night'], img:'🎷', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.8' },
+    { name:'The Quarter', addr:'Azad Maidan · 20km', reason:'Intimate gigs, great acoustics', tags:['live music','intimate','chill'], img:'🎵', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.6' },
+    { name:'Kitty Su', addr:'The Lalit, Andheri · 10km', reason:'Weekend live acts + great vibe', tags:['live music','lively','late night'], img:'🎸', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.4' },
+  ],
+
+  teen: [
+    { name:'Smaaash, Powai', addr:'R-City Mall, Ghatkopar · 5km', reason:'Gaming + food — peak teen energy', tags:['fun','gaming','teen','group'], img:'🎮', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.4' },
+    { name:'Phoenix Palladium', addr:'Lower Parel · 15km', reason:'Shopping, food court, bowling — teen favourite', tags:['fun','group','mall','teen'], img:'🛍️', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'Esselworld', addr:'Gorai · 25km', reason:'Best amusement park near Mumbai', tags:['fun','adventure','teen','group'], img:'🎡', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.3' },
+  ],
+
+  romantic: [
+    { name:'Marine Drive at Night', addr:'Nariman Point · 22km', reason:'Mumbai\'s most romantic waterfront', tags:['romantic','night','sea','free'], img:'🌊', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.9' },
+    { name:'Café Mondegar', addr:'Colaba · 24km', reason:'Vintage charm, intimate tables', tags:['romantic','aesthetic','old-school'], img:'🍷', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.6' },
+    { name:'Tote on the Turf', addr:'Mahalaxmi Racecourse · 17km', reason:'Stunning setting, perfect for dates', tags:['romantic','luxury','outdoor'], img:'🌹', ic:'ri-teal', col:'rc-teal', stars:'★★★★★ 4.7' },
+  ],
+
+  budget: [
+    { name:'Udipi Restaurant, Powai', addr:'Hiranandani · 1.9km', reason:'Cheap, filling, reliable — IIT staple', tags:['budget','quick bite','veg'], img:'🍛', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.3' },
+    { name:'Jai Hind Lunch Home', addr:'Andheri · 8km', reason:'Best budget seafood near campus', tags:['budget','seafood','local'], img:'🦐', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'Vada Pav at Ghatkopar Station', addr:'Ghatkopar · 5km', reason:'Mumbai\'s soul food, ₹15 a piece', tags:['budget','street food','quick bite'], img:'🌮', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.8' },
+  ],
+
+  cafe: [
+    { name:'Starbucks Reserve, Powai', addr:'Hiranandani Gardens · 2km', reason:'Premium coffee, great ambience', tags:['coffee','aesthetic','good wifi'], img:'☕', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.5' },
+    { name:'The Sleepy Owl Café', addr:'Powai · 2.3km', reason:'Cold brew specialists, quiet corner', tags:['coffee','cozy','indie'], img:'🦉', ic:'ri-teal', col:'rc-teal', stars:'★★★★★ 4.6' },
+    { name:'Café Moshe\'s', addr:'Bandra · 17km', reason:'Best café brunch in Mumbai', tags:['coffee','brunch','aesthetic'], img:'🥐', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.7' },
+  ],
+
+  late: [
+    { name:'Bade Miya, Colaba', addr:'Colaba · 24km', reason:'Legendary late-night kebabs since 1946', tags:['late night','street food','iconic'], img:'🍢', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.9' },
+    { name:'Social Powai', addr:'Hiranandani · 2.2km', reason:'Open till 1am, closest late-night option', tags:['late night','chill','group'], img:'🍻', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.4' },
+    { name:'Juhu Chowpatty at Night', addr:'Juhu · 14km', reason:'Late night beach snacks + sea breeze', tags:['late night','beach','street food'], img:'🌙', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.5' },
+  ],
+
+  beach: [
+    { name:'Juhu Beach', addr:'Juhu · 14km from IIT', reason:'Closest beach to IIT Bombay', tags:['beach','outdoor','sunset','street food'], img:'🏖️', ic:'ri-blue', col:'rc-blue', stars:'★★★★☆ 4.4' },
+    { name:'Aksa Beach', addr:'Malad · 18km', reason:'Quieter, less crowded than Juhu', tags:['beach','peaceful','outdoor'], img:'🌊', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'Versova Beach', addr:'Versova · 16km', reason:'Fishermen\'s village, raw and beautiful', tags:['beach','outdoor','unique','sunset'], img:'🐠', ic:'ri-purple', col:'rc-purple', stars:'★★★★☆ 4.3' },
+  ],
+
+  food: [
+    { name:'Bombay Canteen', addr:'Lower Parel · 15km', reason:'Best modern Indian food in Mumbai', tags:['food','aesthetic','group'], img:'🍽️', ic:'ri-blue', col:'rc-blue', stars:'★★★★★ 4.8' },
+    { name:'Papa Pancho Da Dhaba', addr:'Powai · 2km', reason:'Punjabi comfort food near campus', tags:['food','budget','filling'], img:'🧆', ic:'ri-teal', col:'rc-teal', stars:'★★★★☆ 4.5' },
+    { name:'Gajalee', addr:'Vile Parle · 11km', reason:'Mumbai\'s best seafood restaurant', tags:['food','seafood','authentic'], img:'🦀', ic:'ri-purple', col:'rc-purple', stars:'★★★★★ 4.7' },
+  ],
+};
+
+// Smart intent → category matching
+function detectCategory(q, kws) {
+  const all = (q + ' ' + [...kws].join(' ')).toLowerCase();
+  const has = (...words) => words.some(w => all.includes(w));
+
+  if (has('beach','sea','coast','waves','sand')) return 'beach';
+  if (has('sunset','sunrise','golden hour','dusk','view from')) return 'sunset';
+  if (has('study','work','laptop','focus','assignment','deadline','wifi','concentrate')) return 'study';
+  if (has('late night','midnight','after midnight','1am','2am','night out','night food')) return 'late';
+  if (has('rooftop','terrace','skyline','sky bar','height')) return 'rooftop';
+  if (has('live music','concert','gig','jazz','band','perform')) return 'livemusic';
+  if (has('trek','hike','forest','nature walk','outdoors','park','open air','fresh air','greenery')) return 'outdoor';
+  if (has('teen','kids','children','fun','gaming','bounce','thrill','amusement')) return 'teen';
+  if (has('date','romantic','anniversary','candlelight','couple','special evening')) return 'romantic';
+  if (has('cheap','budget','affordable','broke','₹','rs ','pocket','value')) return 'budget';
+  if (has('coffee','café','cafe','brew','cappuccino','latte','espresso','chai')) return 'cafe';
+  if (has('food','eat','hungry','lunch','dinner','brunch','restaurant','biryani','pizza','burger','seafood','snack')) return 'food';
+  if (has('cozy','chill','warm','intimate','quiet','peaceful','calm','unhurried','slow','serene','alone')) return 'cozy';
+  return 'default';
+}
+
+function getResults(query, kws) {
+  if (!query.trim() && kws.size === 0) return null;
+  const category = detectCategory(query, kws);
+  return placeDB[category] || placeDB.default;
+}
+
+function buildReasonLine(query, kws) {
+  const parts = [];
+  if (kws.size) parts.push([...kws].join(', '));
+  if (query.trim()) parts.push(`"${query.trim()}"`);
+  return parts.length ? `Based on ${parts.join(' + ')} — matched to your MapMories taste profile` : 'Based on your MapMories taste profile';
+}
+
+function runSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q && selectedKws.size === 0) return;
+  const results = getResults(q, selectedKws);
+  const scroll = document.getElementById('resultsScroll');
+  if (!results) {
+    scroll.innerHTML = `<div class="no-results">No specific matches found for "${q}".<br><br>Try: "cozy place to study" or "sunset spot"</div>`;
+    return;
+  }
+  const isMood = isMoodSearch(q) || selectedKws.size > 0;
+  const reasonLine = buildReasonLine(q, selectedKws);
+  const kwTags = [...selectedKws].map(k => `<span class="kw-chip selected" style="font-size:10px;padding:3px 9px">${k}</span>`).join('');
+  let html = `<div class="results-label">${results.length} places that match your vibe</div>`;
+  if (isMood && selectedKws.size) {
+    html += `<div style="display:flex;flex-wrap:wrap;gap:5px;margin:-4px 0 4px">${kwTags}</div>`;
+  }
+  results.forEach(r => {
+    const tagHtml = r.tags.map(t => `<span style="font-size:10px;background:var(--tag-bg);color:var(--tag-color);padding:2px 7px;border-radius:8px;font-weight:500">${t}</span>`).join('');
+    html += `<div class="result-card ${r.col}">
+      <div class="result-img ${r.ic}">${r.img}</div>
+      <div style="flex:1">
+        <div class="result-name">${r.name}</div>
+        <div class="result-addr">${r.addr}</div>
+        <div class="result-reason">${r.reason}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${tagHtml}</div>
+        <div class="result-stars">${r.stars} · Open now</div>
+      </div>
+    </div>`;
+  });
+  if (isMood) {
+    html += `<div class="why-box"><div class="why-title">Why these?</div><div class="why-body">${reasonLine}.</div></div>`;
+  }
+  html += `<div style="height:80px"></div>`;
+  scroll.innerHTML = html;
+  scroll.scrollTop = 0;
+}
+
+// ── GLOBE ────────────────────────────────────
+let globeAngle = 0, raf, globeTab = 'mem';
+
+const memData = [
+  { title:'Where I wrote my first proposal', loc:'Filter Coffee, Indiranagar', note:"Quiet corner table, smell of fresh coffee. Typed the whole thing in one sitting.", tags:[{l:'quiet',t:'purple'},{l:'natural light',t:'teal'},{l:'focused',t:'amber'}], x:148, y:130, searchKeys:['quiet','good wifi','natural light'] },
+  { title:'Our Sunday morning ritual', loc:'Cubbon Park, Bangalore', note:"Every Sunday, 7am. Chai from the cart near the gate, walking for an hour saying nothing important.", tags:[{l:'peaceful',t:'teal'},{l:'sunrise',t:'amber'},{l:'open air',t:'blue'}], x:106, y:162, searchKeys:['outdoor','peaceful'] },
+  { title:'First solo trip dinner', loc:"Koshy's, St. Marks Road", note:"Sat alone at a table for four. Ordered the mutton stew. Felt like the most adult thing I'd ever done.", tags:[{l:'nostalgic',t:'coral'},{l:'old-school',t:'purple'}], x:186, y:175, searchKeys:['cozy','indie'] },
+  { title:'The café we found by accident', loc:'Hole in the Wall Café', note:"Ducked in from the rain. Ended up spending three hours talking about everything.", tags:[{l:'cozy',t:'purple'},{l:'rainy day',t:'teal'},{l:'unexpected',t:'coral'}], x:222, y:146, searchKeys:['cozy','quiet'] },
+];
+const buckData = [
+  { title:'The rice terrace trek I keep postponing', loc:'Tegallalang, Bali, Indonesia', note:'Saved from a reel. Someone walked it at sunrise. So green and quiet.', tags:[{l:'sunrise',t:'amber'},{l:'nature',t:'teal'},{l:'solo trip',t:'purple'}], x:165, y:118, searchKeys:['outdoor','sunrise'] },
+  { title:'That tiny jazz bar', loc:'Smalls Jazz Club, New York', note:'Someone posted a late-night set. No phones, just music and low lighting.', tags:[{l:'live music',t:'purple'},{l:'late night',t:'coral'}], x:93, y:152, searchKeys:['live music','late night'] },
+  { title:'The cliffside café from that reel', loc:'Oia, Santorini, Greece', note:'Blue domes, coffee, sunset. The most clichéd dream and I still want it.', tags:[{l:'sunset',t:'amber'},{l:'views',t:'teal'},{l:'dream trip',t:'purple'}], x:212, y:164, searchKeys:['sunset','rooftop'] },
+];
+
+let activeMemory = null;
+
+function switchTab(tab) {
+  globeTab = tab;
+  const isMem = tab === 'mem';
+  document.getElementById('tabMem').className = 'globe-tab' + (isMem ? ' mem-active' : '');
+  document.getElementById('tabBuck').className = 'globe-tab' + (!isMem ? ' buck-active' : '');
+  const data = isMem ? memData : buckData;
+  document.getElementById('gCount').textContent = data.length + ' places';
+  document.getElementById('addMemLabel').textContent = isMem ? 'Add new MapMory' : 'Save a new place';
+  closePopup();
+  renderPins();
+}
+
+function renderPins() {
+  const overlay = document.getElementById('pinsOverlay');
+  overlay.innerHTML = '';
+  const data = globeTab === 'mem' ? memData : buckData;
+  const pc = globeTab === 'mem' ? '#FF5757' : '#7C3AED';
+  const wrap = document.getElementById('globeWrap');
+  const offX = (wrap.offsetWidth - 280) / 2;
+  const offY = 16;
+  data.forEach(d => {
+    const pin = document.createElement('div');
+    pin.className = 'g-pin';
+    pin.style.left = (offX + d.x) + 'px';
+    pin.style.top = (offY + d.y) + 'px';
+    pin.innerHTML = `<svg width="20" height="26" viewBox="0 0 22 28"><path d="M11 0C6.03 0 2 4.03 2 9c0 6.75 9 19 9 19s9-12.25 9-19c0-4.97-4.03-9-9-9z" fill="${pc}"/><circle cx="11" cy="9" r="4" fill="white"/></svg>`;
+    pin.onclick = () => showPopup(d);
+    overlay.appendChild(pin);
+  });
+}
+
+function showPopup(d) {
+  activeMemory = d;
+  document.getElementById('pTitle').textContent = d.title;
+  document.getElementById('pLoc').textContent = '(' + d.loc + ')';
+  document.getElementById('pNote').textContent = d.note;
+  document.getElementById('pTags').innerHTML = d.tags.map(t => `<span class="ptag ${t.t}">${t.l}</span>`).join('');
+  const cta = document.getElementById('pCta');
+  cta.textContent = globeTab === 'mem' ? 'Add a note' : 'Get directions →';
+  cta.className = 'popup-cta ' + (globeTab === 'mem' ? 'mem-cta' : 'buck-cta');
+  document.getElementById('memPopup').classList.add('open');
+}
+
+function closePopup() {
+  document.getElementById('memPopup').classList.remove('open');
+}
+
+function goToPlacesLikeThese() {
+  if (!activeMemory) return;
+  closePopup();
+  // Pre-fill search with the memory's tags
+  const kws = activeMemory.searchKeys || [];
+  const firstTag = activeMemory.tags[0]?.l || '';
+  document.getElementById('searchInput').value = firstTag;
+  selectedKws.clear();
+  document.querySelectorAll('.kw-chip').forEach(el => {
+    el.classList.remove('selected');
+    if (kws.includes(el.textContent.trim())) {
+      el.classList.add('selected');
+      selectedKws.add(el.textContent.trim());
+    }
+  });
+  updateBadge();
+  goToScreen(1);
+  setTimeout(() => runSearch(), 150);
+}
+
+function drawGlobe() {
+  const canvas = document.getElementById('globeC');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 280, H = 280, cx = 140, cy = 140, R = 128;
+  const isDark = document.body.classList.contains('dark');
+  ctx.clearRect(0, 0, W, H);
+  // Glow
+  for (let i = 5; i > 0; i--) {
+    ctx.beginPath(); ctx.arc(cx, cy, R + i*5, 0, Math.PI*2);
+    ctx.fillStyle = isDark ? `rgba(65,105,225,${0.03*i})` : `rgba(79,195,247,${0.04*i})`;
+    ctx.fill();
+  }
+  // Ocean
+  const og = ctx.createRadialGradient(cx-30, cy-30, 20, cx, cy, R);
+  if (isDark) { og.addColorStop(0,'#1565C0'); og.addColorStop(0.6,'#0D47A1'); og.addColorStop(1,'#050E1F'); }
+  else { og.addColorStop(0,'#81D4FA'); og.addColorStop(0.5,'#29B6F6'); og.addColorStop(1,'#0277BD'); }
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.fillStyle=og; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.clip();
+  // Stars
+  if (isDark) {
+    for (let i=0;i<40;i++) {
+      const sx=(Math.sin(i*137.5+globeAngle*0.01)*0.5+0.5)*W;
+      const sy=(Math.cos(i*97.3)*0.5+0.5)*H;
+      ctx.beginPath(); ctx.arc(sx,sy,0.5+Math.sin(i)*0.4,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${0.3+Math.sin(globeAngle*0.05+i)*0.2})`; ctx.fill();
+    }
+  }
+  // Lat lines
+  ctx.strokeStyle=isDark?'rgba(100,160,255,0.12)':'rgba(100,180,255,0.3)'; ctx.lineWidth=0.6;
+  for (let lat=-80;lat<=80;lat+=20) {
+    const ly=cy+R*Math.sin(lat*Math.PI/180); const lr=R*Math.cos(lat*Math.PI/180);
+    ctx.beginPath(); ctx.ellipse(cx,ly,lr,lr*0.26,0,0,Math.PI*2); ctx.stroke();
+  }
+  // Lon lines
+  for (let lon=0;lon<180;lon+=20) {
+    const off=(globeAngle*0.3)%180;
+    ctx.beginPath(); ctx.ellipse(cx,cy,R*Math.abs(Math.sin((lon+off)*Math.PI/180))*0.3+3,R,0,0,Math.PI*2); ctx.stroke();
+  }
+  // Land
+  const lc=isDark?'#2E7D32':'#66BB6A'; const lb=isDark?'#388E3C':'#4CAF50';
+  const shift=(globeAngle*0.5)%360;
+  [{bx:-20,by:-30,w:48,h:32,r:8},{bx:22,by:-42,w:36,h:26,r:6},{bx:-62,by:-5,w:26,h:42,r:6},
+   {bx:38,by:-4,w:44,h:30,r:7},{bx:-8,by:38,w:30,h:22,r:5},{bx:75,by:-15,w:22,h:46,r:6},{bx:-78,by:-22,w:18,h:28,r:5}]
+  .forEach(l=>{
+    const sx=cx+l.bx+Math.sin(shift*Math.PI/180)*8;
+    ctx.beginPath(); ctx.roundRect(sx-l.w/2,cy+l.by-l.h/2,l.w,l.h,l.r);
+    ctx.fillStyle=lc; ctx.fill(); ctx.strokeStyle=lb; ctx.lineWidth=0.5; ctx.stroke();
+  });
+  // Clouds
+  if (!isDark) {
+    for (let i=0;i<4;i++) {
+      const cx2=cx+Math.sin((globeAngle*0.2+i*70)*Math.PI/180)*75;
+      const cy2=cy-55+i*28;
+      ctx.beginPath(); ctx.ellipse(cx2,cy2,22,7,0,0,Math.PI*2);
+      ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.fill();
+    }
+  }
+  ctx.restore();
+  // Shine
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.clip();
+  const sg=ctx.createRadialGradient(cx-50,cy-50,5,cx-20,cy-20,R*0.7);
+  sg.addColorStop(0,isDark?'rgba(255,255,255,0.06)':'rgba(255,255,255,0.25)'); sg.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=sg; ctx.fillRect(0,0,W,H); ctx.restore();
+  // Border
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2);
+  ctx.strokeStyle=isDark?'rgba(100,160,255,0.25)':'rgba(100,180,255,0.6)'; ctx.lineWidth=1.5; ctx.stroke();
+  globeAngle+=0.4;
+  raf=requestAnimationFrame(drawGlobe);
+}
+
+document.body.classList.add('dark');
+</script>
+</body>
+</html>
